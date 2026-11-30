@@ -1,11 +1,55 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
+// Temporary minimum-version overrides below patch vulnerable transitive build dependencies
+// pulled by AGP 8.13.2. Remove each override once a future AGP release ships at least that version.
 buildscript {
     repositories {
         google()
-        jcenter()
+        mavenCentral()
+    }
+    configurations.all {
+        def upgradeIfOlder = { details, String minVersion, String reason ->
+            def current = details.requested.version ?: ""
+            def curParts = current.split(/[^0-9]+/).findAll { it }.collect { it as Integer }
+            def minParts = minVersion.split(/[^0-9]+/).findAll { it }.collect { it as Integer }
+            int len = Math.max(curParts.size(), minParts.size())
+            boolean older = false
+            for (int i = 0; i < len; i++) {
+                int c = i < curParts.size() ? curParts[i] : 0
+                int m = i < minParts.size() ? minParts[i] : 0
+                if (c != m) {
+                    older = c < m
+                    break
+                }
+            }
+            if (older) {
+                details.useVersion(minVersion)
+                details.because(reason)
+            }
+        }
+        resolutionStrategy.eachDependency { details ->
+            def group = details.requested.group
+            def name = details.requested.name
+            def version = details.requested.version ?: ""
+
+            if (group == "com.google.guava" && name == "guava") {
+                upgradeIfOlder(details, version.endsWith("-android") ? "33.8.0-android" : "33.8.0-jre", "Resolve vulnerable transitive Guava versions from Android build tooling")
+            } else if (group == "org.apache.commons" && name == "commons-compress") {
+                upgradeIfOlder(details, "1.28.0", "Resolve vulnerable transitive commons-compress versions from Android build tooling")
+            } else if (group == "org.jdom" && name == "jdom2") {
+                upgradeIfOlder(details, "2.0.6.1", "Resolve vulnerable transitive jdom2 versions from Android build tooling")
+            } else if (group == "com.google.protobuf" && (name == "protobuf-java" || name == "protobuf-java-util" || name == "protobuf-kotlin")) {
+                upgradeIfOlder(details, "3.25.9", "Resolve vulnerable transitive protobuf versions from Android build tooling")
+            } else if (group == "io.netty" && name.startsWith("netty-") && version.startsWith("4.1.")) {
+                upgradeIfOlder(details, "4.1.141.Final", "Resolve vulnerable transitive Netty 4.1 versions from Android build tooling")
+            } else if (group == "org.bouncycastle" && (name == "bcprov-jdk18on" || name == "bcpkix-jdk18on" || name == "bcutil-jdk18on")) {
+                upgradeIfOlder(details, "1.87", "Resolve vulnerable transitive Bouncy Castle versions from Android build tooling")
+            } else if (group == "org.bitbucket.b_c" && name == "jose4j") {
+                upgradeIfOlder(details, "0.9.7", "Resolve vulnerable transitive jose4j versions from Android build tooling")
+            }
+        }
     }
     dependencies {
-        classpath "com.android.tools.build:gradle:4.1.0"
+        classpath "com.android.tools.build:gradle:8.13.2"
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
@@ -15,10 +59,52 @@ buildscript {
 allprojects {
     repositories {
         google()
-        jcenter()
+        mavenCentral()
+    }
+    configurations.all {
+        def upgradeIfOlder = { details, String minVersion, String reason ->
+            def current = details.requested.version ?: ""
+            def curParts = current.split(/[^0-9]+/).findAll { it }.collect { it as Integer }
+            def minParts = minVersion.split(/[^0-9]+/).findAll { it }.collect { it as Integer }
+            int len = Math.max(curParts.size(), minParts.size())
+            boolean older = false
+            for (int i = 0; i < len; i++) {
+                int c = i < curParts.size() ? curParts[i] : 0
+                int m = i < minParts.size() ? minParts[i] : 0
+                if (c != m) {
+                    older = c < m
+                    break
+                }
+            }
+            if (older) {
+                details.useVersion(minVersion)
+                details.because(reason)
+            }
+        }
+        resolutionStrategy.eachDependency { details ->
+            def group = details.requested.group
+            def name = details.requested.name
+            def version = details.requested.version ?: ""
+
+            if (group == "com.google.guava" && name == "guava") {
+                upgradeIfOlder(details, version.endsWith("-android") ? "33.8.0-android" : "33.8.0-jre", "Resolve vulnerable transitive Guava versions from Android build tooling")
+            } else if (group == "org.apache.commons" && name == "commons-compress") {
+                upgradeIfOlder(details, "1.28.0", "Resolve vulnerable transitive commons-compress versions from Android build tooling")
+            } else if (group == "org.jdom" && name == "jdom2") {
+                upgradeIfOlder(details, "2.0.6.1", "Resolve vulnerable transitive jdom2 versions from Android build tooling")
+            } else if (group == "com.google.protobuf" && (name == "protobuf-java" || name == "protobuf-java-util" || name == "protobuf-kotlin")) {
+                upgradeIfOlder(details, "3.25.9", "Resolve vulnerable transitive protobuf versions from Android build tooling")
+            } else if (group == "io.netty" && name.startsWith("netty-") && version.startsWith("4.1.")) {
+                upgradeIfOlder(details, "4.1.141.Final", "Resolve vulnerable transitive Netty 4.1 versions from Android build tooling")
+            } else if (group == "org.bouncycastle" && (name == "bcprov-jdk18on" || name == "bcpkix-jdk18on" || name == "bcutil-jdk18on")) {
+                upgradeIfOlder(details, "1.87", "Resolve vulnerable transitive Bouncy Castle versions from Android build tooling")
+            } else if (group == "org.bitbucket.b_c" && name == "jose4j") {
+                upgradeIfOlder(details, "0.9.7", "Resolve vulnerable transitive jose4j versions from Android build tooling")
+            }
+        }
     }
 }
 
 task clean(type: Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }

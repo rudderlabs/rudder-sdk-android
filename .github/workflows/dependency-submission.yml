@@ -51,7 +51,7 @@ jobs:
             java: 17
             root: .
           - context: javascript-sample
-            java: 11
+            java: 17
             root: sample-js-integration/RudderAndroidJS
     runs-on: ubuntu-latest
     timeout-minutes: 30
