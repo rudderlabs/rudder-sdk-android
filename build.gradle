@@ -21,6 +21,7 @@ buildscript {
             'commons-io:commons-io'              : '2.22.0',
             'org.bitbucket.b_c:jose4j'           : '0.9.7',
             'org.jdom:jdom2'                     : '2.0.6.1',
+            'com.google.protobuf'                : '3.25.5',
     ]
     ext.isLowerVersion = { String current, String target ->
         def a = current.tokenize('.-').collect { it.isInteger() ? it.toInteger() : 0 }
@@ -40,10 +41,16 @@ buildscript {
             target = patchedBuildToolVersions['io.netty']
         } else if (requested.group == 'org.bouncycastle' && requested.name.endsWith('-jdk18on')) {
             target = patchedBuildToolVersions['org.bouncycastle']
+        } else if (requested.group == 'com.google.protobuf' && requested.name.startsWith('protobuf-java')
+                && requested.version?.startsWith('3.')) {
+            target = patchedBuildToolVersions['com.google.protobuf']
         } else {
             target = patchedBuildToolVersions["${requested.group}:${requested.name}"]
         }
-        if (target != null && requested.version && isLowerVersion(requested.version, target)) {
+        // Only raise exact versions. Dynamic versions and ranges (for example `4.1.+`) already
+        // resolve to the newest matching release, and raising them here could pin them lower.
+        boolean exactVersion = requested.version ==~ /[0-9][0-9A-Za-z._-]*/
+        if (target != null && exactVersion && isLowerVersion(requested.version, target)) {
             details.useVersion(target)
             details.because('Patched version for a security advisory in build tooling')
         }
