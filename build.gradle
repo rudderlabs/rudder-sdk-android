@@ -9,10 +9,62 @@ buildscript {
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21'
         classpath 'com.google.gms:google-services:4.3.10'
     }
+
+    // The Android Gradle Plugin and its Unified Test Platform (UTP) bring in
+    // vulnerable versions of these libraries. Raise them to patched versions in
+    // build-tool configurations only. Published SDK dependencies do not change.
+    // Remove an entry when the Android Gradle Plugin brings in that version or later.
+    ext.patchedBuildToolVersions = [
+            'io.netty'                           : '4.1.141.Final',
+            'org.bouncycastle'                   : '1.87',
+            'org.apache.commons:commons-compress': '1.28.0',
+            'commons-io:commons-io'              : '2.22.0',
+            'org.bitbucket.b_c:jose4j'           : '0.9.7',
+            'org.jdom:jdom2'                     : '2.0.6.1',
+    ]
+    ext.isLowerVersion = { String current, String target ->
+        def a = current.tokenize('.-').collect { it.isInteger() ? it.toInteger() : 0 }
+        def b = target.tokenize('.-').collect { it.isInteger() ? it.toInteger() : 0 }
+        for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
+            int x = i < a.size() ? a[i] : 0
+            int y = i < b.size() ? b[i] : 0
+            if (x != y) return x < y
+        }
+        return false
+    }
+    ext.usePatchedBuildToolVersion = { DependencyResolveDetails details ->
+        def requested = details.requested
+        String target = null
+        if (requested.group == 'io.netty' && requested.name.startsWith('netty-')
+                && !requested.name.startsWith('netty-tcnative') && requested.version?.startsWith('4.1.')) {
+            target = patchedBuildToolVersions['io.netty']
+        } else if (requested.group == 'org.bouncycastle' && requested.name.endsWith('-jdk18on')) {
+            target = patchedBuildToolVersions['org.bouncycastle']
+        } else {
+            target = patchedBuildToolVersions["${requested.group}:${requested.name}"]
+        }
+        if (target != null && requested.version && isLowerVersion(requested.version, target)) {
+            details.useVersion(target)
+            details.because('Patched version for a security advisory in build tooling')
+        }
+    }
+    configurations.classpath.resolutionStrategy.eachDependency(usePatchedBuildToolVersion)
 }
 
 plugins {
     id("io.github.gradle-nexus.publish-plugin") version "1.1.0"
+}
+
+subprojects {
+    buildscript.configurations.configureEach {
+        resolutionStrategy.eachDependency(rootProject.usePatchedBuildToolVersion)
+    }
+}
+
+allprojects {
+    configurations.matching { it.name.startsWith('_internal-unified-test-platform') }.configureEach {
+        resolutionStrategy.eachDependency(rootProject.usePatchedBuildToolVersion)
+    }
 }
 
 subprojects {
