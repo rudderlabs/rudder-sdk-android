@@ -22,6 +22,7 @@ buildscript {
             'org.bitbucket.b_c:jose4j'           : '0.9.7',
             'org.jdom:jdom2'                     : '2.0.6.1',
             'com.google.protobuf'                : '3.25.5',
+            'com.google.guava:guava'             : '33.8.0',
     ]
     ext.isLowerVersion = { String current, String target ->
         def a = current.tokenize('.-').collect { it.isInteger() ? it.toInteger() : 0 }
@@ -44,6 +45,9 @@ buildscript {
         } else if (requested.group == 'com.google.protobuf' && requested.name.startsWith('protobuf-java')
                 && requested.version?.startsWith('3.')) {
             target = patchedBuildToolVersions['com.google.protobuf']
+        } else if (requested.group == 'com.google.guava' && requested.name == 'guava') {
+            String baseVersion = patchedBuildToolVersions['com.google.guava:guava']
+            target = requested.version?.endsWith('-android') ? "${baseVersion}-android" : "${baseVersion}-jre"
         } else {
             target = patchedBuildToolVersions["${requested.group}:${requested.name}"]
         }
