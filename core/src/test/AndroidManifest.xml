@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Robolectric 4.16+ depends on AndroidX Test libraries with minSdk 21.
+         Core keeps minSdkVersion 19 for SDK consumers; unit tests run on API 27+. -->
+    <uses-sdk tools:overrideLibrary="androidx.test.monitor,androidx.test.espresso.idling.resource" />
+
+</manifest>
