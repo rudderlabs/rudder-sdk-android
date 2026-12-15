@@ -64,7 +64,7 @@ dependencies {
 
     // Rudder Android Core SDK
     implementation project(':core')
-    implementation 'com.google.code.gson:gson:2.8.6'
+    implementation 'com.google.code.gson:gson:2.8.9'
     implementation "androidx.work:work-runtime:2.7.1"
 
     //sql-cipher
