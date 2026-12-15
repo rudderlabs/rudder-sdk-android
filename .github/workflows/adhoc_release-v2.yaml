@@ -20,9 +20,14 @@ on:
           - web
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.inputs.module }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   beta-release-v2:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: deployment
     permissions:
       contents: read # actions/checkout
@@ -37,19 +42,11 @@ jobs:
           persist-credentials: false
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: cache gradle dependencies
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-core-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-core-
       - name: Publish v2 release to sonatype
         run: |
-          ./gradlew :${{ github.event.inputs.module }}:publishToSonatype -Prelease closeAndReleaseSonatypeStagingRepository
+          ./gradlew ":${MODULE}:publishToSonatype" -Prelease closeAndReleaseSonatypeStagingRepository
         env:
+          MODULE: ${{ github.event.inputs.module }}
           SIGNING_KEY_ID: ${{ secrets.SIGNING_KEY_ID }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           ORG_GRADLE_PROJECT_sonatypeUsername: ${{ secrets.NEXUS_USERNAME }}

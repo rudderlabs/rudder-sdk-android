@@ -10,12 +10,16 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   cancel_previous:
-
     permissions:
       actions: write  # for styfle/cancel-workflow-action to cancel/stop running workflows
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@fa2e9d605c4eeb9fcad4c99c224cee0c6c7f3594 # v2.16.0
@@ -29,6 +33,7 @@ jobs:
   unit-test:
     needs: cancel_previous
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     permissions:
       contents: read # actions/checkout
@@ -67,32 +72,4 @@ jobs:
               echo "MODULE_NAME=core" >> "$GITHUB_ENV"
           fi
       - name: Run Tests
-        run: ./gradlew $MODULE_NAME:test
-#      - name: Generate coverage report
-#        run: ./gradlew $MODULE_NAME:codeCoverageReport
-#      - name: Upload coverage to Codecov
-#        uses: codecov/codecov-action@v2
-
-#  android-test:
-#    needs: cancel_previous
-#    runs-on: ubuntu-latest
-#
-#    steps:
-#      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-#      - name: Grant execute permission for gradlew
-#        run: chmod +x gradlew
-#      - name: cache gradle dependencies
-#        uses: actions/cache@v2
-#        with:
-#          path: |
-#            ~/.gradle/caches
-#            ~/.gradle/wrapper
-#          key: ${{ runner.os }}-gradle-android-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-#          restore-keys: |
-#            ${{ runner.os }}-gradle-android-
-#      - name: Run Tests
-#        run: ./gradlew android:test
-#      - name: Generate coverage report
-#        run: ./gradlew android:codeCoverageReport
-#      - name: Upload coverage to Codecov
-#        uses: codecov/codecov-action@v2
+        run: ./gradlew "$MODULE_NAME:test"
