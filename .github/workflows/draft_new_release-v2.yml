@@ -7,12 +7,17 @@ env:
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   draft-new-release-v2:
     permissions:
       contents: read # to read repository contents
     name: Draft a new release for v2
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: startsWith(github.ref, 'refs/heads/develop-v2') || startsWith(github.ref, 'refs/heads/hotfix-v2/')
     steps:
       - name: Harden the runner (Audit all outbound calls)
@@ -69,20 +74,25 @@ jobs:
           echo "New version is $new_version"
           echo "New release branch name is $branch_name"
 
-          echo "source_branch_name=$source_branch_name" >> $GITHUB_OUTPUT
-          echo "branch_name=$branch_name" >> $GITHUB_OUTPUT
-          echo "new_version=$new_version" >> $GITHUB_OUTPUT
-          echo "CURRENT_VERSION_VALUE=$current_version" >> $GITHUB_ENV
-          echo "NEW_VERSION_VALUE=$new_version" >> $GITHUB_ENV
+          {
+            echo "source_branch_name=$source_branch_name"
+            echo "branch_name=$branch_name"
+            echo "new_version=$new_version"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "CURRENT_VERSION_VALUE=$current_version"
+            echo "NEW_VERSION_VALUE=$new_version"
+          } >> "$GITHUB_ENV"
 
       - name: Create release branch via GitHub API
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          BRANCH_NAME: ${{ steps.create-release.outputs.branch_name }}
         run: |
           BASE_SHA=$(git rev-parse origin/master-v2)
-          gh api repos/${{ github.repository }}/git/refs \
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
             --method POST \
-            -f ref="refs/heads/${{ steps.create-release.outputs.branch_name }}" \
+            -f ref="refs/heads/${BRANCH_NAME}" \
             -f sha="$BASE_SHA"
 
       - name: Update changelog & bump version (skip commit)
@@ -113,11 +123,32 @@ jobs:
           tag: 'v${{ steps.create-release.outputs.new_version }}'
 
       - name: Create pull request into master-v2
-        uses: repo-sync/pull-request@7e79a9f5dc3ad0ce53138f01df2fad14a04831c5 # v2.12.1
-        with:
-          source_branch: ${{ steps.create-release.outputs.branch_name }}
-          destination_branch: 'master-v2'
-          github_token: ${{ steps.generate-token.outputs.token }}
-          pr_title: 'chore(release): pulling ${{ steps.create-release.outputs.branch_name }} into master-v2'
-          pr_body: ':crown: *An automated PR*'
-          pr_reviewer: '@rudderlabs/sdk_team'
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          BRANCH_NAME: ${{ steps.create-release.outputs.branch_name }}
+        run: |
+          git fetch --no-tags origin master-v2 "$BRANCH_NAME"
+          commit_count=$(git rev-list --count "origin/master-v2..origin/${BRANCH_NAME}")
+          if [[ "$commit_count" -eq 0 ]] || git diff --quiet "origin/master-v2...origin/${BRANCH_NAME}"; then
+            echo "No changes between master-v2 and ${BRANCH_NAME}; skipping PR."
+            exit 0
+          fi
+
+          existing_pr=$(gh api \
+            -X GET "repos/${GITHUB_REPOSITORY}/pulls" \
+            -f state=open \
+            -f base=master-v2 \
+            -f "head=${GITHUB_REPOSITORY_OWNER}:${BRANCH_NAME}" \
+            --jq '.[0].html_url // empty')
+
+          if [[ -n "$existing_pr" ]]; then
+            echo "Pull request already exists: $existing_pr"
+            exit 0
+          fi
+
+          gh pr create \
+            --base master-v2 \
+            --head "$BRANCH_NAME" \
+            --title "chore(release): pulling ${BRANCH_NAME} into master-v2" \
+            --body ":crown: *An automated PR*" \
+            --reviewer rudderlabs/sdk_team
