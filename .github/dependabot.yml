@@ -1,7 +1,49 @@
-
 version: 2
 updates:
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
       interval: 'weekly'
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+      exclude:
+        - 'rudderlabs/*'
+    groups:
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+      actions:
+        patterns:
+          - '*'
+
+  - package-ecosystem: 'gradle'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+      exclude:
+        - 'com.rudderstack.*'
+    groups:
+      gradle-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+
+  - package-ecosystem: 'gradle'
+    directory: '/sample-js-integration/RudderAndroidJS'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+      exclude:
+        - 'com.rudderstack.*'
+    groups:
+      gradle-security:
+        applies-to: security-updates
+        patterns:
+          - '*'

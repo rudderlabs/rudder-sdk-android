@@ -8,10 +8,17 @@ on:
       - closed
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release-v2:
     name: Publish new release for v2
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read # to read repository contents
     if: (startsWith(github.event.pull_request.head.ref, 'release-v2/') || startsWith(github.event.pull_request.head.ref, 'hotfix-release-v2/')) && github.event.pull_request.merged == true # only merged pull requests must trigger this job
@@ -29,6 +36,7 @@ jobs:
           private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
           permission-contents: write # to create commits, tags, and releases
           permission-pull-requests: write # to create and update PRs
+          permission-members: read # to resolve team reviewers
 
       - name: Extract version from branch name (for release branches)
         id: extract-version-v2
@@ -39,24 +47,23 @@ jobs:
           VERSION=${BRANCH_NAME#hotfix-}
           VERSION=${VERSION#release-v2/}
 
-          echo "release_version=$VERSION" >> $GITHUB_OUTPUT
+          echo "release_version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
-        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Get the latest version tag v2
         id: extract-previous-version-v2
         run: |
-          TAGS=$(git tag --sort=-v:refname)
-          TAGS_ARRAY=($TAGS)
-          VERSION=${TAGS_ARRAY[0]}
+          VERSION=$(git tag --sort=-v:refname | head -n 1)
 
-          echo "previous_version=$VERSION" >> $GITHUB_OUTPUT
+          echo "previous_version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node v2
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -94,26 +101,49 @@ jobs:
           echo "Current version: $CURRENT_VERSION"
           echo "Previous version: $LAST_VERSION"
 
-          echo "current_version=$(echo $CURRENT_VERSION)" >> $GITHUB_ENV
-          echo "last_version=$(echo $LAST_VERSION)" >> $GITHUB_ENV
-          echo "DATE=$(date)" >> $GITHUB_ENV
+          {
+            echo "current_version=$CURRENT_VERSION"
+            echo "last_version=$LAST_VERSION"
+            echo "DATE=$(date)"
+          } >> "$GITHUB_ENV"
 
       - name: Create GitHub Releases v2
         id: create_release_v2
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.generate-token.outputs.token }}
         run: |
-          npm run release:github -- --base=$last_version --head=$current_version
+          npm run release:github -- --base="$last_version" --head="$current_version"
 
       - name: Create pull request into develop v2
-        uses: repo-sync/pull-request@7e79a9f5dc3ad0ce53138f01df2fad14a04831c5 # v2.12.1
-        with:
-          source_branch: 'master-v2'
-          destination_branch: 'develop-v2'
-          github_token: ${{ steps.generate-token.outputs.token }}
-          pr_title: 'chore(release): pulling master-v2 into develop-v2 post release v${{ steps.extract-version-v2.outputs.release_version }}'
-          pr_body: ':crown: *An automated PR*'
-          pr_reviewer: '@rudderlabs/sdk_team'
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          RELEASE_VERSION: ${{ steps.extract-version-v2.outputs.release_version }}
+        run: |
+          git fetch --no-tags origin develop-v2 master-v2
+          commit_count=$(git rev-list --count origin/develop-v2..origin/master-v2)
+          if [[ "$commit_count" -eq 0 ]] || git diff --quiet origin/develop-v2...origin/master-v2; then
+            echo "No changes between develop-v2 and master-v2; skipping PR."
+            exit 0
+          fi
+
+          existing_pr=$(gh api \
+            -X GET "repos/${GITHUB_REPOSITORY}/pulls" \
+            -f state=open \
+            -f base=develop-v2 \
+            -f "head=${GITHUB_REPOSITORY_OWNER}:master-v2" \
+            --jq '.[0].html_url // empty')
+
+          if [[ -n "$existing_pr" ]]; then
+            echo "Back-merge pull request already exists: $existing_pr"
+            exit 0
+          fi
+
+          gh pr create \
+            --base develop-v2 \
+            --head master-v2 \
+            --title "chore(release): pulling master-v2 into develop-v2 post release v${RELEASE_VERSION}" \
+            --body ":crown: *An automated PR*" \
+            --reviewer rudderlabs/sdk_team
 
       - name: Delete hotfix release branch v2
         uses: koj-co/delete-merged-action@63a03c35810a8a7d4840d18793c0f68ff8b59450 # master
@@ -121,7 +151,7 @@ jobs:
         with:
           branches: 'hotfix-release-v2/*'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.generate-token.outputs.token }}
 
       - name: Delete release branch v2
         uses: koj-co/delete-merged-action@63a03c35810a8a7d4840d18793c0f68ff8b59450 # master
@@ -129,19 +159,22 @@ jobs:
         with:
           branches: 'release-v2/*'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.generate-token.outputs.token }}
 
       - name: Send message to Slack channel
         id: slack
-        uses: slackapi/slack-github-action@485a9d42d3a73031f12ec201c457e2162c45d02d # v2.0.0
+        uses: slackapi/slack-github-action@91efab103c0de0a537f72a35f6b8cda0ee76bf0a # v2.1.1
         env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           PROJECT_NAME: 'Rudderstack Kotlin SDK v2 monorepo'
           RELEASES_URL: 'https://github.com/rudderlabs/rudder-sdk-android/compare/'
         with:
-          channel-id: ${{ secrets.SLACK_RELEASE_CHANNEL_ID }}
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
           payload: |
             {
+              "channel": "${{ secrets.SLACK_RELEASE_CHANNEL_ID }}",
+              "text": "New release: ${{ env.PROJECT_NAME }} v${{ steps.extract-version-v2.outputs.release_version }} - ${{ env.RELEASES_URL }}${{ steps.extract-previous-version-v2.outputs.previous_version }}...v${{ steps.extract-version-v2.outputs.release_version }}",
               "blocks": [
                 {
                   "type": "header",

@@ -1,5 +1,5 @@
 buildscript {
-    ext.kotlin_version = '1.8.10'
+    ext.kotlin_version = '2.4.21'
     repositories {
         google()
         mavenCentral()
@@ -19,11 +19,12 @@ if (project.rootProject.file('sample-kotlin/local.properties').canRead()) {
 }
 
 android {
-    compileSdkVersion 33
+    compileSdkVersion 34
+    buildToolsVersion "34.0.0"
     defaultConfig {
         applicationId "com.example.testapp1mg"
         minSdkVersion 21
-        targetSdkVersion 32
+        targetSdkVersion 33
         multiDexEnabled true
         versionCode 4
         versionName "1.0"
@@ -63,7 +64,7 @@ dependencies {
 
     // Rudder Android Core SDK
     implementation project(':core')
-    implementation 'com.google.code.gson:gson:2.8.6'
+    implementation 'com.google.code.gson:gson:2.8.9'
     implementation "androidx.work:work-runtime:2.7.1"
 
     //sql-cipher
@@ -93,7 +94,7 @@ dependencies {
     // required for auto collection of advertisingId
     implementation 'com.google.android.gms:play-services-ads-identifier:18.0.1'
 
-    testImplementation 'junit:junit:4.12'
-    androidTestImplementation 'androidx.test:runner:1.2.0'
-    androidTestImplementation 'androidx.test.espresso:espresso-core:3.2.0'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.5.2'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
 }

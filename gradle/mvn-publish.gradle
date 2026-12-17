@@ -11,7 +11,9 @@ publishing {
             version getVersionName()
 
 //            if (project.getName() == "android") {
-                artifact("$buildDir/outputs/aar/${project.getName()}-release.aar")
+                artifact("$buildDir/outputs/aar/${project.getName()}-release.aar") {
+                    builtBy { tasks.named('bundleReleaseAar') }
+                }
 //            }
 //            else {
 //                artifact("$buildDir/libs/${project.getName()}-${version}.jar")

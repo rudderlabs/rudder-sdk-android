@@ -1,7 +1,8 @@
 apply plugin: 'com.android.library'
 
 android {
-    compileSdk 33
+    compileSdk 34
+    buildToolsVersion "34.0.0"
     defaultConfig {
         minSdkVersion 19
         targetSdkVersion 33
@@ -27,6 +28,13 @@ android {
     testOptions {
         unitTests.returnDefaultValues = true
         unitTests.all {
+            // PowerMock reflects on these JDK classes in unit tests.
+            jvmArgs '--add-opens=java.base/java.io=ALL-UNNAMED',
+                    '--add-opens=java.base/java.lang=ALL-UNNAMED',
+                    '--add-opens=java.base/java.util=ALL-UNNAMED',
+                    '--add-opens=java.base/java.text=ALL-UNNAMED',
+                    '--add-opens=java.base/java.util.concurrent=ALL-UNNAMED',
+                    '--add-opens=java.base/java.util.concurrent.locks=ALL-UNNAMED'
             systemProperty 'robolectric.invokedynamic.enable', 'false'
         }
     }
@@ -40,7 +48,7 @@ android {
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 
-    implementation 'com.google.code.gson:gson:2.8.6'
+    implementation 'com.google.code.gson:gson:2.8.9'
     implementation 'androidx.annotation:annotation:1.6.0'
 
     // required for new life cycle methods
@@ -52,9 +60,10 @@ dependencies {
     compileOnly "androidx.sqlite:sqlite:2.4.0"
 
     //test
+    testImplementation 'junit:junit:4.13.2'
     testImplementation('com.android.support.test:rules:1.0.2')
     testImplementation 'com.android.support.test:runner:1.0.2'
-    testImplementation 'org.robolectric:robolectric:4.10.3'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
     testImplementation 'androidx.test:core-ktx:1.5.0'
     testImplementation "org.hamcrest:hamcrest:2.2"
     testImplementation "org.mockito:mockito-core:3.11.2"
