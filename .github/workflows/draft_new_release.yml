@@ -75,9 +75,13 @@ jobs:
           branch_name="${branch_type}/candidate-${GITHUB_RUN_ID}"
           source_sha=$(git rev-parse HEAD)
 
-          existing_sha=$(gh api \
-            "repos/${GITHUB_REPOSITORY}/git/ref/heads/${branch_name}" \
-            --jq '.object.sha' 2>/dev/null || true)
+          existing_sha=""
+          if existing_response=$(gh api "repos/${GITHUB_REPOSITORY}/branches/${branch_name}" 2>&1); then
+            existing_sha=$(jq -er '.commit.sha' <<< "$existing_response")
+          elif ! grep -q "HTTP 404" <<< "$existing_response"; then
+            echo "$existing_response" >&2
+            exit 1
+          fi
 
           if [[ -n "$existing_sha" && "$existing_sha" != "$source_sha" ]]; then
             echo "Promotion branch $branch_name exists at an unexpected commit."
